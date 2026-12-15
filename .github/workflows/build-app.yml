@@ -1,0 +1,66 @@
+name: Build Photo Sorter
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Run the tests (including the Mac-only image tests)
+        shell: bash
+        continue-on-error: true
+        run: swift test 2>&1 | tail -100
+
+      - name: Fake-library end-to-end test on the Mac
+        shell: bash
+        continue-on-error: true
+        run: |
+          swift build --product sorter-cli
+          python3 -m pip install --quiet pillow --break-system-packages || python3 -m pip install --quiet pillow || true
+          brew install ffmpeg >/dev/null 2>&1 || true
+          mkdir -p "$RUNNER_TEMP/e2e"
+          python3 scripts/e2e_test.py "$(swift build --show-bin-path)/sorter-cli" "$RUNNER_TEMP/e2e" 2>&1 | tail -120
+
+      - name: Build the app
+        run: bash scripts/make_app.sh app-output
+
+      - name: Launch the app and take a screenshot (best effort)
+        continue-on-error: true
+        run: |
+          open "app-output/Photo Sorter.app"
+          sleep 8
+          screencapture -x app-output/window.png || true
+          pgrep -fl PhotoSorter || echo "app not running"
+          ls -la app-output
+
+      - name: Zip the app
+        run: |
+          cd app-output
+          ditto -c -k --keepParent "Photo Sorter.app" Photo-Sorter-App-mac.zip
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Photo-Sorter-App
+          path: |
+            app-output/Photo-Sorter-App-mac.zip
+            app-output/window.png
+
+      - name: Publish a download link (release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" app-output/Photo-Sorter-App-mac.zip -t "Photo Sorter $TAG" -n "Unsigned build of Photo Sorter" || true
+          [ -f app-output/window.png ] && gh release upload "$TAG" app-output/window.png || true

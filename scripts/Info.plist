@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleExecutable</key><string>PhotoSorter</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIdentifier</key><string>uk.co.darren.photosorter</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>Photo Sorter</string>
+    <key>CFBundleDisplayName</key><string>Photo Sorter</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Photo Sorter needs to read and tidy the photos on your external drive.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Photo Sorter needs to read and tidy photos in this folder.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Photo Sorter needs to read and tidy photos in this folder.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Photo Sorter needs to read and tidy photos in this folder.</string>
+    <key>NSNetworkVolumesUsageDescription</key><string>Photo Sorter needs to read and tidy photos on this drive.</string>
+</dict>
+</plist>
