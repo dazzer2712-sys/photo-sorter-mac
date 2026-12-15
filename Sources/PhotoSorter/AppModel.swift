@@ -35,6 +35,48 @@ final class AppModel: ObservableObject {
         reviewHelpers = d.bool(forKey: "reviewHelpers")
         if !sourcePath.isEmpty && !FileManager.default.fileExists(atPath: sourcePath) { sourcePath = "" }
         refreshUndo()
+        if let f = ProcessInfo.processInfo.environment["PHOTOSORTER_AUTOTEST"] { startAutotest(f) }
+    }
+
+    // MARK: test mode (only used by the automatic build checks; does nothing for normal users)
+
+    private var autotest = false
+    private func startAutotest(_ folder: String) {
+        autotest = true
+        let marks = (folder as NSString).deletingLastPathComponent
+        func mark(_ stage: String, _ model: AppModel) {
+            let info = "\(model.message)\nplan moves: \(model.plan?.moves.count ?? -1)\nerror: \(model.errorText ?? "none")\n"
+            try? info.write(toFile: marks + "/autotest-" + stage + ".txt", atomically: true, encoding: .utf8)
+        }
+        func whenIdle(_ then: @escaping () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let s = self else { return }
+                if s.busy == .idle { then() } else { whenIdle(then) }
+            }
+        }
+        sourcePath = folder
+        sameAsPhotos = true
+        reviewHelpers = ProcessInfo.processInfo.environment["PHOTOSORTER_AUTOTEST_REVIEW"] != nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let s = self else { return }
+            s.preview()
+            whenIdle {
+                mark("1-preview", s)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    s.sort()
+                    whenIdle {
+                        mark("2-sorted", s)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                            s.undo()
+                            whenIdle {
+                                mark("3-undone", s)
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { NSApp.terminate(nil) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     var effectiveDest: String { sameAsPhotos || destPath.isEmpty ? sourcePath : destPath }
@@ -169,7 +211,7 @@ final class AppModel: ObservableObject {
                 if o.failed > 0 { text += " \(Self.n(o.failed)) couldn't be moved and were left where they were." }
                 if o.gone > 0 { text += " \(Self.n(o.gone)) had changed since the preview and were left alone." }
                 self.finish(text, good: !o.cancelled)
-                if !o.reportPath.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: o.reportPath)) }
+                if !o.reportPath.isEmpty && !self.autotest { NSWorkspace.shared.open(URL(fileURLWithPath: o.reportPath)) }
             }, control: c)
     }
 

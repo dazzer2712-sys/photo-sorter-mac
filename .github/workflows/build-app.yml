@@ -44,6 +44,32 @@ jobs:
           pgrep -fl PhotoSorter || echo "app not running"
           ls -la app-output
 
+      - name: Drive the real app (preview, sort, undo) with screenshots
+        shell: bash
+        continue-on-error: true
+        run: |
+          pkill -f "Photo Sorter" || true
+          sleep 2
+          AUTO="$RUNNER_TEMP/auto"; rm -rf "$AUTO"; mkdir -p "$AUTO"
+          python3 scripts/make_fake_library.py "$AUTO/lib" > /dev/null
+          listing() { (cd "$AUTO/lib" && find . -type f -not -path './Sorted/*' | sort | shasum | cut -c1-16; find . -type f -not -path './Sorted/*' | wc -l); }
+          BEFORE="$(listing)"
+          echo "before: $BEFORE"
+          PHOTOSORTER_AUTOTEST="$AUTO/lib" PHOTOSORTER_AUTOTEST_REVIEW=1 "app-output/Photo Sorter.app/Contents/MacOS/PhotoSorter" > "$AUTO/app.log" 2>&1 &
+          for stage in 1-preview 2-sorted 3-undone; do
+            for i in $(seq 1 150); do [ -f "$AUTO/autotest-$stage.txt" ] && break; sleep 1; done
+            sleep 2
+            screencapture -x "app-output/ui-$stage.png" || true
+            echo "--- $stage"; cat "$AUTO/autotest-$stage.txt" || echo "(no marker)"
+          done
+          sleep 8
+          AFTER="$(listing)"
+          echo "after:  $AFTER"
+          [ "$BEFORE" = "$AFTER" ] && echo "UI-DRIVEN UNDO RESTORED EVERYTHING" || echo "MISMATCH after undo"
+          cat "$AUTO/app.log" | tail -20
+          ls "$AUTO/lib/Sorted/_Reports" || true
+          cp "$AUTO"/lib/Sorted/_Reports/Sort-Report-*.txt app-output/autotest-sort-report.txt || true
+
       - name: Zip the app
         run: |
           cd app-output
@@ -55,7 +81,8 @@ jobs:
           name: Photo-Sorter-App
           path: |
             app-output/Photo-Sorter-App-mac.zip
-            app-output/window.png
+            app-output/*.png
+            app-output/*.txt
 
       - name: Publish a download link (release)
         env:
@@ -63,4 +90,4 @@ jobs:
         run: |
           TAG="build-${{ github.run_number }}"
           gh release create "$TAG" app-output/Photo-Sorter-App-mac.zip -t "Photo Sorter $TAG" -n "Unsigned build of Photo Sorter" || true
-          [ -f app-output/window.png ] && gh release upload "$TAG" app-output/window.png || true
+          for f in app-output/*.png app-output/*.txt; do [ -f "$f" ] && gh release upload "$TAG" "$f" || true; done
